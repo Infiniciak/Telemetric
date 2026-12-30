@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <title>Telemetry Monitoring Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; background: #111827; color: #f9fafb; }
+    .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 18px; }
+    select, button { padding: 6px 10px; border-radius: 6px; border: 1px solid #374151; background: #1f2937; color: #fff; }
+    .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+    .card { background: #1f2937; padding: 16px; border-radius: 10px; border: 1px solid #374151; }
+    .alert { padding: 10px; margin-bottom: 8px; border-radius: 6px; background: #374151; border-left: 4px solid #f59e0b; }
+    .alert.CRITICAL { border-left-color: #ef4444; background: #451a1a; }
+    .meta { font-size: 12px; color: #9ca3af; }
+  </style>
+</head>
+<body>
+  <h2>System monitorowania telemetrii</h2>
+
+  <div class="bar">
+    <label for="sensorSelect">Czujnik:</label>
+    <select id="sensorSelect"></select>
+    <span id="statusBadge" class="meta">Łączenie...</span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <canvas id="usageChart" height="120"></canvas>
+    </div>
+    <div class="card">
+      <h3>Alerty i predykcje</h3>
+      <div id="alertsBox"></div>
+    </div>
+  </div>
+
+  <script>
+    const sensorSelect = document.getElementById("sensorSelect");
+    const statusBadge = document.getElementById("statusBadge");
+    const alertsBox = document.getElementById("alertsBox");
+
+    let ws = null;
+    let currentSensor = null;
+
+    const ctx = document.getElementById("usageChart").getContext("2d");
+    const chart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [{
+          label: "Usage (%)",
+          data: [],
+          borderColor: "#38bdf8",
+          tension: 0.2,
+          pointRadius: 2
+        }]
+      },
+      options: {
+        animation: false,
+        scales: { y: { min: 0, max: 100 } }
+      }
+    });
+
+    function addAlertItem(a) {
+      const div = document.createElement("div");
+      div.className = `alert ${a.severity || ""}`;
+      const t = new Date(a.time).toLocaleTimeString();
+      div.innerHTML = `
+        <div><strong>[${a.severity}] ${a.alert_type}</strong> — ${a.sensor_id}</div>
+        <div>${a.message || ""}</div>
+        <div class="meta">${t}</div>
+      `;
+      alertsBox.prepend(div);
+      while (alertsBox.children.length > 15) {
+        alertsBox.removeChild(alertsBox.lastChild);
+      }
+    }
+
+    async function loadSensors() {
+      const res = await fetch("/sensors");
+      const sensors = await res.json();
+      sensorSelect.innerHTML = "";
+      sensors.forEach(s => {
+        const opt = document.createElement("option");
+        opt.value = s.sensor_id;
+        opt.textContent = `${s.sensor_id} (${s.component_type})`;
+        sensorSelect.appendChild(opt);
+      });
+      if (sensors.length > 0 && !currentSensor) {
+        currentSensor = sensors[0].sensor_id;
+        sensorSelect.value = currentSensor;
+        connectStream(currentSensor);
+      }
+    }
+
+    async function loadInitialAlerts() {
+      const res = await fetch("/alerts/recent?limit=10");
+      const alerts = await res.json();
+      alertsBox.innerHTML = "";
+      alerts.reverse().forEach(addAlertItem);
+    }
+
+    function connectStream(sensorId) {
+      if (ws) ws.close();
+      chart.data.labels = [];
+      chart.data.datasets[0].data = [];
+      chart.update();
+
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${proto}//${location.host}/ws/telemetry?sensor_id=${encodeURIComponent(sensorId)}`);
+
+      ws.onopen = () => { statusBadge.textContent = `Połączono (${sensorId})`; };
+      ws.onclose = () => { statusBadge.textContent = "Rozłączono"; };
+      ws.onmessage = (ev) => {
+        const payload = JSON.parse(ev.data);
+        (payload.metrics || []).forEach(m => {
+          chart.data.labels.push(new Date(m.time).toLocaleTimeString());
+          chart.data.datasets[0].data.push(m.usage_percentage);
+          if (chart.data.labels.length > 40) {
+            chart.data.labels.shift();
+            chart.data.datasets[0].data.shift();
+          }
+        });
+        if ((payload.metrics || []).length > 0) chart.update();
+        (payload.alerts || []).forEach(addAlertItem);
+      };
+    }
+
+    sensorSelect.addEventListener("change", (e) => {
+      currentSensor = e.target.value;
+      connectStream(currentSensor);
+    });
+
+    loadInitialAlerts();
+    loadSensors();
+    setInterval(loadSensors, 10000);
+  </script>
+</body>
+</html>
