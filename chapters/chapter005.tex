@@ -1,0 +1,13 @@
+\chapter{Podsumowanie i wnioski}
+\label{chap:podsumowanie-wnioski}
+
+W ramach pracy zaprojektowano i zrealizowano prototyp systemu monitorowania oraz wykrywania anomalii zasobów sprzętowych (\textit{CPU}, \textit{RAM}, \textit{GPU}) w oparciu o potok strumieniowy. Środowisko uruchomieniowe oparto na kontenerach Docker Compose z brokerem Apache Kafka (tryb KRaft), bazą szeregów czasowych TimescaleDB (hipertabela \texttt{telemetry\_metrics}) oraz narzędziem Adminer.
+
+Przeprowadzona implementacja i weryfikacja pozwoliły na osiągnięcie założonych celów:
+\begin{itemize}
+    \item zbudowano end-to-end przepływ danych od generatora \texttt{producer.py} przez temat \texttt{telemetry-components} i konsumenta \texttt{consumer.py} aż do zapisu w TimescaleDB,
+    \item uwzględniono obsługę błędów transakcyjnych (\texttt{rollback}) oraz przeanalizowano ryzyko duplikatów wynikające z semantyki \textit{at-least-once},
+    \item zarysowano architekturę modułów \texttt{anomaly\_detector.py}, \texttt{alert\_worker.py}, warstwy API oraz wizualizacji w Chart.js wraz z omówieniem kompromisu między agregacją czasową a wykrywaniem krótkich skoków (\textit{SPIKE}).
+\end{itemize}
+
+Najważniejsze ograniczenia obecnego etapu — brak etykietowanego zbioru odwzorowującego fizyczne skutki anomalii w generatorze, brak klucza deduplikacji po stronie zapisu, pojedynczy węzeł brokera bez TLS oraz brak rozdzielenia metryk \textit{compute} i \textit{graphics} dla \textit{GPU} — wyznaczają naturalne kierunki dalszych prac. W kolejnym kroku warto domknąć testy na rzeczywistych logach i zrzutach ekranu, a następnie potraktować zebrany strumień jako bazę pod modele uczenia maszynowego.

@@ -1,0 +1,79 @@
+\chapter{Charakterystyka danych telemetrycznych oraz przetwarzanie strumieniowe}
+\label{chap:telemetria-strumienie}
+Danymi telemetrycznymi okresla sie miano danych, ktorych celem jest mierzenie okreslonych wartosci z uzyciem zdarzen automatycznie z roznych zrodel (aplikacja, system, sprzet), ktore nastepnie sa przesylanie do dalszego badania. W systemach monitorowania roznych zasobow (w tym przypadku procesor, pamiec ram i uklad graficzny) sa one przedstawione w formie szeregow czasowych - uporzadkowanych ciagow danych, oznaczonych za pomoca znacziknnika czasowego oraz okresloonego zrodla. Literatura pokazuje, ze strumieniowe dane sa charakteryzowane stalym naplywem zdarzen, zmiennym natezeniem ruchu oraz opoznieniami.
+
+Waznym pojeciem w aspekcie architektury jest dokonanie wyboru pomiedzy przetwarzaniem wsadowym (batch) i przetwarzaniem strumieniowym (stream). Podkresla to Martin Klepmann w swojej pracy o systemach rozproszonych, przetwarzanie wsadowe działa na skonczonych zbiorach danych zgromadzonych w danym czasie i wspiera okresowe analizy oraz duza przepustowosc, gdzie konsekwencja jest wystapienie wiekszych opoznien miedzy pojawieniem sie zdarzenia a uzyskaniem wyniku. Przetwarzanie strumieniowe zajmuje sie zdarzeniami w czasie rzeczywistym w miare ich pojawiania (okna czasowe), co pozwala zmniejszyc opoznienia i reagowac w czasie podobnym do rzeczywisteog.
+
+\section{Strumienie zdarzen}
+\label{subsec:strumienie-zdarzen}
+W przypadku przetwarzania wsadowego, wejscie i wyjscie dziala jak pliki. Przetwarzanie strumieniowe proces ten jest bardziej zlozony. 
+Pierwszym krokiem jest zlaczenie plikow jako sekwencje rekordow. Rekord w tym kontescie jest rowniez nazywany wydarzeniem - obiektem zawierajacym szczegoly czegos co wydaazrylo sie w danym punkcie w czasie. Jednym z takich szczegolow jest znacznik czasu, wskazujacy kiedy dane wydarzenie mialo miejsce. 
+
+
+Konsumenci caly czas musza byc informowani o wystepowaniu nowych wydarzen. Systemem pelniacym role powiadamiania jest system kolejkowo-wiadomosciowy. Podczas gdy producent wysyla wiadomosc zawierajaca wydarzenie.
+
+Kanal bezposredniej komunikacji polaczy jednego adresata i jednego nadawce. W przypadku systemow wiadomoscowioch wiele producentow wysyla wiadomosc do jednego topiku, analogicznie wiele konsumentow moze je odbierac.
+
+Mimo ze systemy generalnie pracuja dobrze w swoim przzeznaczeniu, wymagane jest stworzenie odpowiedniego kodu w przypadku sytuacji utraty wiadomosci, poniewaz ilosc bledow ktore moga zostac zaakceptowane jest ograniczona. Wynika to z zalozenia, ze zarowno producent i konsument sa stale na laczach.
+
+Brokery wiadomosci sluza jako alternatywa do wysylania kolejek wiadomosci. Sa one baza danych stworzona pod kontrolowanie strumieni wiadomosci. Dziala jako serwer do kotrego prodfucenci i konsumenic dolaczajak w roli klienta. Poprzez centralizacje danych, zwieksza sie tolerancja klientow tymczasoych. 
+
+Waznym aspektem w przetwarzaniu strumieniowym jest pojecie czasu, szczegolnie w celach analitycznych. Nie jest rzadkie, gdy uzywa sie zwrotu w rodzaju ostatnie 5 godzin, choc nie daje to jasnych informacji.
+
+Z drugiej strony, przetwarzanie wsadowe uzywa wiele zadan, ktore wymagaja przejscia przez wydarzenia. Kaazde z nich jest oznaczone pewniym znacznikiem czasowym. Mimo to nie jest to rzetelna informacja, poniewaz czas w ktorym proces jest uruchomiony nie jest powiazany z czasem nastapienia danego wydarzenia.
+
+Wiele framewrokow dla procesow strumieinowych uzywa lokanlego zegara na maszynier procesujacej do okreslenia okna czasoweog. Przydaje sie w sytuacji gdy odstep miedzy stworzeniem a przetwarzaniem wydarzenia jest stosunkowo krotki.
+
+Waznym elementem jest rozroznienie czasu wyadzrenia i czasu procesowania. W przypadku nieznajomosci tyh dwoch pojec, moze dochodzic do bledow z danymi. Zjawiskiem z tym zwiazanym jest sytuacja mierzenia cazestotliwosci bazujac na czasie procesowania, ktory pokazuje nagly skok anomali, podczas gry czestotliwosc zapytan jest stabilna Wystejpuje wiele powodow dla ktorych procesowanie moze byc opoznione np bledy sieci, ponowne urochmineie konsumenta, ponowne procesowania przeszlych wydarzen.
+Nalezy pamietac, ze nigdy nie jest wiadomo czy otrzymaliscmy wszystkie wydarzenia dla danego okna lub czy wydarzenia moga nadejsc. 
+
+Gdy uzwa sie okna bazujace na znacziknach zcasowych, trzeba potrafic obslugiwac wydarzenia nastepujace gdy okno jest uznane nza kompletne. Wyrozniaja sie tu dwie opcje:
+1. Ignorowanie wydarzen, gdyz sa one jedynie malym procentem wszystkixch wdarzen
+2. Ponownie wyliczyc wartosc okna, wliczajac w to wyjatkowe wydarzenie, dopiusjac poprawiona wartosc
+
+
+\section{Anomalie czasowe}
+\label{sec:anomalie-czasowe}
+
+Dane porządkowane wzgledem czasu obarczone sa pewnymi problemami, wyrozniamy trzy glowne problemy:
+1.przyczynowosc
+2. wyciek danych
+3. zjawisko lookahead
+Wymagaja one zastowania metod bioracych pod uwage porzadek czasu zamiast uznawnaia danych za niezalezne.
+
+Pojeciem anomalii w szeregach czasowych okresla sie sytuacje, gdzie dana wartosc, w tym przypadku wartosc dla zmiennej telemetrycznej odbiega od ustalonej normy.  W przypadku opisywanego systemu zostanie wyroznione 5 rodzajow anomalii:
+- NORMAL - poziom bazowy dla danego parametru. Został stworzony jako punkt odniesienia dla innych anomalii, co pozwoli na znalezienie punktu, gdzie wartoćci roznia sie od prawidlowego poziomu.
+- SPIKE - anomalia wyrozniajaca sie wejsciem wartosci na wyzszy poziom wzgledem wartosci bazowej
+- DROP - anomalia charakteryzujaca sie spadkiem wartosci na nizszy poziom wzgledem wartosci bazowej.
+- DRIFT - wartosc stopniowo i powoli zmienia sie w czasie, przy uzyciu sztywnego progu utrudnia ocene.
+- LEVEL SHIFT - anomalia, podczas ktorej sredni poziom wartosci skokowo utrzymuje sie przez dluzszy czas
+
+
+
+
+
+\section{Platformy pośredniczące w wymianie komunikatów (Message Brokers)}
+\label{sec:messageBrokers}
+
+Architektura sterowana zdarzeniami platformą biorącą udział w wymianie komunikatów, którą jest broker wiadomosci dziala jako warstwa stojaca pomiedzy producentami a konsumetami. Tematy przejmuje zdarzenia publikowane przez producentow, zwane tematami. Konsumenci te tematy subskrybuja, a nastepnia przetwarzaja nastepne informacje bez potrzeby laczenia sie ze zrodlem. Pozwala to na usuniecie twardego powiazania elementow w systemie i zwieksza podatnosc, gdy odbiorcy nie sa dostepni.
+
+W normalnych systemach stosujacych kolejki-wiadomosci myslano o bezproblemowym wysylaniu pojedynczych komunikatow i bezposredniej konsumcji. Jak wykazano w pracy, te zapewnienia nie maja duzej sktutecznosci w przetwarzaniu strumieniowym i danych telemetrycznych. Broker w standardowych kolejkach obserwuje stan dostarczenia wiadomosci, gdzie zebranie wielu nieodebranych informacji skutkuje obnizeniem wydajnosci, przez co proces niezaleznego przetwarzania strumienia z wieloma uslugami staje sie trudny.
+
+
+
+
+Apache Kafka stanowi polaczenie koletorow logow i kolejki wiadomosci, przybierajac ksztalt posortowanego dziennika zdarzen. Tematy dzielone sa na patycje, a publikowane rekordy sekwencyjnie zapisywane na koncu pliku w segmencie, gdzie offset pelni role przesuniecia logicznego, ktore je adresuje. Zawiera kilka roznic od standardowych brokerow, takie jak
+-model wypychania (pull) zamiast modelu pchania (push) - konsumenci w zaleznosci od potencjalu obliczeniowego pobieraja rekordy, dzieki czemu nie wystepuje ryzyko przeciazenia
+-Bezstanowy broker przy odczycie - konsument posiada informacje o aktualnym przesunieciu logicznym, a broker przez okreslony czas te dane utrzymuje. W przypadku bledu lub potrzeby kolejnej analizy, pozwoli to na ponowne odczytanie sekwencji zdarzen
+-Semantyka dostarczania wiadomosci i ich kolejnosc: Partycja jest ustruktryzowanana w sposob zachowania odpowiedniej kolejnosci komunikatow, gdzie domyslne zapewnienie o dostarczeniu komunikatu odpowiada modelowi at least once (co najmniej raz) - w przypadku awarii po stronie konsumenta po analizie rekordu, ale jeszcze przed zapisaniem offsetu, mozliwe jest ponowne odebranie wiadomosci.
+-Duza przepustowosc:Wiadomosci sa grupowane w paczki (batching), zapis na dysku przebiega w sposob sekwencyjny oraz wykorzystanie pamieci podrecznej pozwalaja na limit narzutu kopowiowania danych, gdzie obsluga wielu zdarzen na sekunde nie stanowi problemu.
+
+W tworzonym systemie monitirowania zasobow sprztowych (cpu, gpu , ram) wykorzystanie Apache Kafka odpowiada specyfikacji stalego strumienia telemetrycznego. Generator danych publikuje probki danych do tematu telemetry-components jako paczki zdarzen, dzieki czemu narzut sieciowy jest jak najmniejszy. W tym samym czasie logi po stronie brokera sa odbierane przez konsumenta, ktory zapisuje odpowiednio pomiary do bazy szeregow czasowych oraz moduly wykrywania anomalii i predykcji obciazen.
+
+Platforma Apache Kafka stosuje podział tematu na partycje i grupy konsumentów jako sposob skalowania przetwarzania strumieniowego. Dla jednej grupy konsumentów, komunikat jest kierowany do jednego z dostępnych odbiórcow,a partycja działa jako najmniejsza jednostka równoległoci, więc w okreslonej chwili rekordy w danej partycji sa konsumowane przez jednego konsumenta z danej grupy. Zastosowanie takich mechanizmow pozwala omijac blokady i kosztowna synchronizacje, gdy w tym samym czasie wystepuje odczyt partycji. Ponadto, przy odpowiednej liczbie partycji obciazenie jest rownomiernie rozlozone miedzy procesami.
+
+W tym samym czasie grupy konsumentow maja mozliwosc czytac jeden temat nie potrzebujac wzajemnej koordynacji, odbywa sie to przez otrzymanie dla kazdej grupy odpowiedniego strumienia zdarzen, W przypadku zmiany liczby aktywnych brokerow lub konsumentow, uruchamia sie ponowny przydzial partycji gdzie nastepuje kontynuacja odczytu od zapisanego przesuniecia logicznego. Oryginalnie w opisie, rejestry oraz korrdynacja byly oparte na ZooKeeper, aktualnie te same mechanizmy odbywaja sie w samej platformie.
+
+Dla potoku telemetrycznego, podział na grupy konsumentow oferuje mozliwosc oddzialu zapisywania danych i ich analizy, jedna grupa pobiera dane i zapisuje je do bazy, gdy rownolegla grupa bada strumien danych w celu wykrywania anomalii i tworzenia alertow.
+
+Znaczacym wyzwaniem jest semantyka dostarczania (at least once). W przypadku awarii konsumenta po pobraniu i przetworzeniu danego rekordu przed zatwierdzeniem kolejnego, mozliwe jest ponowny odczyt tego samego komunikatu po przejeciu partycji lub ponownym uruchmoeinu. System monitorowania zasobow cpu ram i gpu jest zagrozony podwojnym policzeniem tej samej probki pomiarow w bazie oraz zfalszowaniem statystyk w oknach czasowych wykrywacza odstepstw.  W tym celu powinno zapewnic sie idempotentnosc dla zapisu i analizy, przykładowo poprzez obsluge konflikow,unikalne klucze lub deduplikacje z zastosowaniem znacznikow czasu i identyfikacji zrodla.

@@ -1,0 +1,26 @@
+\babel@toc {polish}{}\relax 
+\contentsline {chapter}{\numberline {1}Wstęp}{6}{}%
+\contentsline {chapter}{\numberline {2}Charakterystyka danych telemetrycznych oraz przetwarzanie strumieniowe}{8}{}%
+\contentsline {section}{\numberline {2.1}Strumienie zdarzen}{8}{}%
+\contentsline {section}{\numberline {2.2}Anomalie czasowe}{9}{}%
+\contentsline {section}{\numberline {2.3}Platformy pośredniczące w wymianie komunikatów (Message Brokers)}{9}{}%
+\contentsline {chapter}{\numberline {3}Architektura systemu}{11}{}%
+\contentsline {section}{\numberline {3.1}Strumień zdarzeń i grupy konsumentów}{11}{}%
+\contentsline {section}{\numberline {3.2}Konfiguracja środowiskai}{11}{}%
+\contentsline {chapter}{\numberline {4}Przykłady elementów pracy dyplomowej}{12}{}%
+\contentsline {section}{\numberline {4.1}Struktura (układ) pracy dyplomowej}{12}{}%
+\contentsline {section}{\numberline {4.2}Punktory i listy wyliczeniowe}{12}{}%
+\contentsline {section}{\numberline {4.3}Liczba}{12}{}%
+\contentsline {section}{\numberline {4.4}Rysunki, tabele, schematy, wykresy}{13}{}%
+\contentsline {subsection}{\numberline {4.4.1}Rysunki}{13}{}%
+\contentsline {subsection}{\numberline {4.4.2}Tabele}{14}{}%
+\contentsline {section}{\numberline {4.5}Wzory matematyczne}{15}{}%
+\contentsline {section}{\numberline {4.6}Code Listing}{16}{}%
+\contentsline {subsection}{\numberline {4.6.1}Style i kolory kodu}{17}{}%
+\contentsline {section}{\numberline {4.7}Cytowania literatury}{18}{}%
+\contentsline {section}{\textbf {Bibliografia}}{20}{}%
+\contentsline {section}{\textbf {Spis rysunków}}{21}{}%
+\contentsline {section}{\textbf {Spis tabel}}{22}{}%
+\contentsline {section}{\textbf {Spis listingów}}{23}{}%
+\contentsline {section}{\textbf {Streszczenie pracy}}{24}{}%
+\contentsline {section}{\textbf {Abstract}}{25}{}%

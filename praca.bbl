@@ -1,0 +1,23 @@
+\begin{thebibliography}{1}
+
+\bibitem{Kreps11}
+J.~Kreps, N.~Narkhede, and J.~Rao.
+\newblock Kafka: a Distributed Messaging System for Log Processing.
+\newblock In {\em Proceedings of the NetDB Workshop}, 2011.
+
+\bibitem{Kleppmann17}
+M.~Kleppmann.
+\newblock {\em Przetwarzanie danych rozproszonych}.
+\newblock Wydawnictwo Helion, Gliwice, 2018.
+
+\bibitem{RichardsFord20}
+M.~Richards and N.~Ford.
+\newblock {\em Fundamentals of Software Architecture: An Engineering Approach}.
+\newblock O'Reilly Media, 2020.
+
+\bibitem{TimescaleDocs}
+Timescale.
+\newblock {\em Timescale Documentation: Hypertables}.
+\newblock Dostępne online: \url{https://docs.timescale.com/use-timescale/latest/hypertables/}. Data dostępu: 2026-12-17.
+
+\end{thebibliography}

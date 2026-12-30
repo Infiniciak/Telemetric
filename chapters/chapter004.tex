@@ -1,0 +1,45 @@
+\chapter{Testy i ewaluacja systemu}
+\label{chap:testy-ewaluacja}
+
+W niniejszym rozdziale przedstawiono zakres oraz sposób weryfikacji działania zaimplementowanego systemu monitorowania zasobów sprzętowych (\textit{CPU}, \textit{RAM}, \textit{GPU}). Celem testów jest potwierdzenie poprawnego przepływu danych w potoku strumieniowym, odporności zapisu na błędy komunikacji oraz ocena zachowania warstwy prezentacji przy rosnącym wolumenie próbek.
+
+\section{Środowisko i scenariusze testowe}
+\label{sec:scenariusze-testowe}
+
+Testy przeprowadzono w środowisku kontenerowym opisanym w rozdziale~\ref{chap:implementacja-systemu}, uruchamianym poleceniem \texttt{docker compose up -d}. Weryfikacji poddano współpracę brokera Apache Kafka w trybie KRaft, bazy TimescaleDB (hipertabela \texttt{telemetry\_metrics}) oraz skryptów w języku Python. Zestawienie głównych scenariuszy testowych przedstawiono w tabeli~\ref{tab:scenariusze-testowe}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Scenariusze testowe potoku strumieniowego i obsługi anomalii}
+    \label{tab:scenariusze-testowe}
+    \begin{tabular}{p{3.4cm}p{5.3cm}p{4.6cm}}
+        \hline
+        Scenariusz & Opis testu & Oczekiwany rezultat \\
+        \hline
+        S1: Przepływ ciągły & Wysyłka próbek przez \texttt{producer.py} & Rekordy zapisane w \texttt{telemetry\_metrics} \\
+        S2: Błędny komunikat & Uszkodzony JSON lub brak pola & Wycofanie transakcji (\texttt{rollback}), brak wpisu \\
+        S3: Duplikat \textit{at-least-once} & Przerwanie przed \texttt{consumer.commit()} & Odnotowanie ryzyka powtórzonego rekordu \\
+        S4: Stany anomalii & Próba dla \textit{SPIKE}, \textit{DROP}, \textit{DRIFT}, \textit{LEVEL\_SHIFT} & Poprawna klasyfikacja etykiety w bazie \\
+        S5: Agregacja wykresu & Odpytanie zakresu danych do Chart.js & Zachowanie płynności przy ograniczonym oknie \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\section{Wyniki pomiarów i analiza zachowania systemu}
+\label{sec:wyniki-pomiarow}
+
+W ramach weryfikacji przepustowości oraz stabilności potoku zestawiono liczbę wysłanych i zapisanych wiadomości, czas odpowiedzi zapytań po indeksie \texttt{(sensor\_id, time DESC)} oraz zachowanie widoku w przeglądarce dla różnych szerokości okna czasowego. Szczególną uwagę zwrócono na kompromis pomiędzy agregacją czasową (wyliczaniem średnich w kubełkach czasowych) a utratą krótkotrwałych skoków typu \textit{SPIKE}.
+
+% TODO: Wklej tu krótkie podsumowanie z rzeczywistego uruchomienia (np. liczba rekordów z Adminera
+% oraz obserwacje po zatrzymaniu konsumenta przed commit).
+
+\section{Ograniczenia implementacji i kierunki rozwoju}
+\label{sec:ograniczenia-rozwoj}
+
+Przeprowadzona weryfikacja ujawniła kilka świadomych uproszczeń bieżącego prototypu:
+\begin{itemize}
+    \item W generatorze \texttt{producer.py} wartość \texttt{usage\_percentage} jest losowana niezależnie od etykiety \texttt{anomaly\_type}, co ogranicza przydatność syntetycznego strumienia do trenowania modeli uczenia maszynowego bez wcześniejszego modelowania fizycznych odchyleń,
+    \item zatwierdzanie transakcji w \texttt{insert\_telemetry\_data} przed \texttt{consumer.commit()} wymaga docelowo wprowadzenia klucza deduplikacji,
+    \item pojedynczy węzeł brokera w trybie KRaft oraz protokół \texttt{PLAINTEXT} nie zapewniają nadmiarowości ani szyfrowania kanału,
+    \item podstawowa metryka obciążenia \textit{GPU} nie rozdziela zadań obliczeniowych (\textit{compute}) od graficznych (\textit{3D/render}).
+\end{itemize}

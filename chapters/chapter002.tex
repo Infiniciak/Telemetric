@@ -1,0 +1,43 @@
+\chapter{Architektura systemu}
+\label{chap:architektura-systemu}
+Stworzony system monitorowania zasobów sprzętowych (\textit{CPU}, \textit{RAM}, \textit{GPU}) odpowiada za przetwarzanie danych telemetrycznych w architekturze strumienii oraz klient--serwer. Odpowiednie rozdzielenie procesów, takich jak:
+-pozyskiwanie
+-buforowania
+-składowania
+-analiza
+-prezentacji danych
+
+\section{Strumień zdarzeń i grupy konsumentów}
+\label{subsec:strumienGrupyKonsumentow}
+
+Jako źródło danych jest producent publikujący rekordy w formacie JSON do tematu telemetry-components w brokerze Apache Kafka działającym w trybie KRaft. Aby strumien mógł równolegle i bez synchronizacji czytać w obrębie jednej partycji, zastosowano podział tematu na partycję i działanie konsumentów jako grupy.
+
+Różne komponenty sytemu działają od siebie niezależnie i pobierają identyczne dane:
+-Zapis do bazy: konsument pobiera dane z tematu i zapisuje je w odpiedniej hipertabeli TimescaleDB o nazwie \texttt{telemetry\_metrics}. Pozwala to na przechowywanie wielu danych oraz szybkie odnajdywanie.
+-Wykrywanie anomalii i zgłoszenia - W tym samym czasie funkcjonuje skrypt \texttt{anomaly\_detector} sprawdzający dostarczane dane pod kątem odchyleń od normy. Następnie wykryte anomalie przechodzą do skryptu \texttt{alert\_handler}, zapisujący i obsługujący alerty według struktury z modułu \texttt{init\_alert} w formacie SQL.
+
+Ze względu na ważny element działania Kafki, a mianowicie model dostarczania at-least-once, gdzie rekord może zostać przesłany ponownie w przypadku wyłączenia lub awarii po przetworzeniu danych i przed zapisem jej offsetu, istostne jest zadbanie o idempotentnosc (obsluga duplikatow) przy zapisie do bazy i liczeniu statystyk w celu zapewnienia rzetelnych wynikow.
+
+\section{Konfiguracja środowiskai}
+\label{subsec:konfiguracja-srodowiska}
+
+Wszelkie ustawienia dotyczące połączeń znajdują się w pliku .env. W celu uniknięcia wpisywania sztywnych adresów w kodzie, zastosowano bibliotekę python-dotenv. Zastosowane usługi obsługujące broker, bazę danych i jej panel są uruchamiane w Docker Compose w formie kontenerów.
+
+Backend zawarty w pliku api udostępnia aktualne odczyty, listę alertów i poprzednie dane. Opracowane informacje prezentowane są w formie przeglądarkowej z użyciem pliku index.html korzystająćej z bibliotemi Chart,js, charakteryzującej się wygodnym podglądem na wykresy i stan podzespołów.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/architecture.png}
+    \caption{Schemat przepływu danych w systemie monitorowania.}
+    \label{fig:schematArchitektury}
+\end{figure}
+
+\section{Warstwy architektury}
+\label{sec:warstwy-architektury}
+
+Architektura systemu posiada wyraźne oddzielenie systemu na warstwy, co pozwli na osobne utrzymanie modułów oraz niezależną modyfikację. Poniżej zawarty jest warstwowy podział systemu:
+\begin{itemize}
+    \item \textbf{Warstwa strumienii i przetwarzania:} producent publikuje zdarzenia do brokera, konsument odbiera strumień i kieruje dane do bazy szeregów czasowych i modułów, które je przetwarzają.
+    \item \textbf{Warstwa przechowywania} dane historyczne trafiają do bazy szeregów czasowych.
+    \item \textbf{Warstwa backendu, czasu rzeczywistego i wizualizacji:} Warstwa backendowa udostępnia zapytania historyczne oraz strumienie WebSocket dla warstwy frontendowej, gdzie wszystko jest złączone konfiguracją środowiskową i konteneryzacją.
+\end{itemize}

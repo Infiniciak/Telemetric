@@ -1,0 +1,23 @@
+\chapter{Wstęp}
+\label{chap:wstep}
+	Wizualizacja i raportowanie anomalii w strumienii danych telemetrycznych polega na wykryciu w trakcie działania programu elementow, których zakres wartosci wykracza poza dozwolony prog. Procesy te obejmuja zbior czynnosci, które umozliwiaja zbieranie danych w czasie rzeczywistym. 
+	W celu mozliwosci wykrycia nieodpowiednich wartosci, uzywane sa funkcje, ktorych zadaniem jest sprawdzenie, czy wartosc podana w aplikacji miesci sie w progu. Dzieki wykonaniu odpowiednich raportow system przyczynia sie do wczesnego poinformowania odpowiednich osob o mozliwych problemach ktore moga nastapic. Oprogramowanie uzywa odpowiedniej strony monitorujaca aktualnie wystepujace wartosci.
+	Wizualizacja i raportowanie anomalii dodaje nowe możliwosci i pozwala na wykonywanie nastepujacych czynnosci:
+	* monitorowanie wystepujacych odstepstw
+	* przewidywanie odstepstw
+	* mozliwosc zapobiegania powaznym bledom
+	* tworzenie raportow uruchamiajaych akcje (np.wylaczenie przegrzanej maszyny)
+	* odnajdywanie wzorcow w pokazanych danych
+	Usprawnienie analizowania danych jest plusem, ale wartosc wdrazania systemu wizualizacji i raportowania anomalii w strumieniach danych telemetrycznych obejmuje rozne korzysci:
+	* lepsza dokladnosc szukania odchylen - zmniejszenie ryzyka ludzkiego bledu dzieki analizie duzej ilosci danych
+	* mocniejsza komunikacja elementow - problem zamieszania w informacjach jest rozwiazany dzieki wspolpracy pulpitu i alertow, ktore trafiaja do odpowiednich zespolow
+	* szybszy czas reagowania na problemy - procesy wykrywania, wizualizowania i raportowaia odchylen nastepuje natyhmiastowo, co pozwala na szybka eliminacje problemu
+	
+	Celem niniejszej pracy inzynierskiej w pierwszym etapie pracy jest zaprojektowanie, wdrożenie oraz przetestowanie systemu monitorowania danych telemetrycznych w czasie zbliżonym do rzeczywistego, który jest oparty na przetwarzaniu strumieniowym oraz architekturze klient–serwer. Tworzony system nie tylko pozwoli na gromadzenie danych, ale również na wykrywanie i prognozowanie możliwych anomalii z pewnym wyprzedzeniem, umożliwić szybki dostęp do szeregów czasowych i zaprezentować te informacje na żywo w postaci panelu na stronie internetowej.
+	Realizacja pracy inżynierskiej zostanie zrealizowana w następującej kolejnosci:
+	1.	Warstwa przesyłania strumieniowego: stworzenie srodowiska, które bedzię oparte na brokerze Apache Kafka w trybie KRaft, a następnie producenta i konsumenta w języku programowania Python z zastosowaniem biblioteki confluent-kafka. Zadaniem producenta jest wygenerowanie i wysyłaniem uprzednio uporządkowanych zdarzeń telemetrycznych tworzonych w formacie JSON w celu umożliwienia partycjonowania tematu. Konsument będzie pełnil rolę bierną, a mianowicie odbierał strumień danych i przekazywał go do dalszego przetwarzania.
+	2.	Wykrywanie i prognonozowanie anomalii: Dołączenie tych elementów odbędzie się za pomocą implementacji przetwarzania logiki badającej szeregi czasowe oraz modele z zakresu uczenia maszynowego. Zapewni to mozliwosc odszukiwania odchylen od normy (takie jak skoki, dryfy, spadki lub zmiany poziomu) oraz przewidywanie stanów krytycznych, podczas gdy dane beda wysylane
+	3.	Deponowanie szeregów czasowych:	połączenie konsumenta z bazą danych TimescaleDB, korzystającej z tabel czasowych (tzw. hypertables). Ich użycie uprosci wydajny zapis i odczyt ogromnych wolumenow danych telemetrycznych na potrzeby badania, wykresow i stabilnosci potoku.
+	4.	Komunikacja w czasie rzeczywistm i wizualizacja wyników: Budowa panelu ukazujacego aktualne odczyty oraz wykrytych lub prognozowanych odchylen przesylanych poprzez WebSocket do pulpitu nawigacyjnego w przegladarce. Taki interfejs zapewni mozliwosc spojrzenia na stan elementow i wykresow z oznaczonymi anomaliami oraz wyliczeniem zdarzen w czasie podobnym do rzeczywistego.
+	5.	Test i ocena działania:	przeprowadzenie eksperymentow, ktore zweryfikuja poprawnosc funkcjonowania potoku, skutecznosc wykrywania anomalii, opoznien i stabilnosci systemu, ktore beda zalezec od zorganizowania strumienia, logiki przewidywania i sposobu przekazywania powiadomien.
+	
