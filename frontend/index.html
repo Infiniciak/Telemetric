@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Telemetry Monitoring Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <div class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+    <!-- Nagłówek -->
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight">Telemetry Monitoring</h1>
+        <p class="text-sm text-slate-400">Strumień metryk, Isolation Forest, prognoza ETA oraz alerty</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="ws-status" class="inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-full bg-slate-800 text-slate-300">
+          <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+          Łączenie WS...
+        </span>
+        <button id="btn-refresh" class="px-3 py-1.5 text-sm rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">
+          Odśwież
+        </button>
+      </div>
+    </header>
+
+    <!-- Kontrolki -->
+    <section class="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-900/70 border border-slate-800 rounded-xl p-4">
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Czujnik</label>
+        <select id="sensor-select" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Interwał kubełka</label>
+        <select id="interval-select" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+          <option value="5s">5s</option>
+          <option value="10s" selected>10s</option>
+          <option value="30s">30s</option>
+          <option value="1m">1m</option>
+          <option value="5m">5m</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Okno (minuty)</label>
+        <input id="minutes-input" type="number" min="1" max="1440" value="15"
+               class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div class="flex items-end gap-2">
+        <button id="btn-sim" class="flex-1 px-3 py-2 text-sm rounded-lg bg-rose-600 hover:bg-rose-500 font-medium">
+          Symuluj CRITICAL
+        </button>
+        <button id="btn-email" class="px-3 py-2 text-sm rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium">
+          Test e-mail
+        </button>
+      </div>
+    </section>
+
+    <!-- Wykres + Raport ML -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="lg:col-span-2 bg-slate-900/70 border border-slate-800 rounded-xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-medium text-slate-200">Zużycie (%) – średnia i maks.</h2>
+          <span id="last-usage" class="text-sm font-mono text-emerald-400">--%</span>
+        </div>
+        <div class="h-72">
+          <canvas id="metrics-chart"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+        <div>
+          <h2 class="text-sm font-medium text-slate-200 mb-3">Raport ML (/ml/report)</h2>
+          <pre id="ml-report" class="text-xs font-mono bg-slate-950 border border-slate-800 rounded-lg p-3 overflow-auto max-h-64 text-slate-300">Ładowanie...</pre>
+        </div>
+        <p id="action-toast" class="text-xs text-slate-400 mt-3 min-h-[1rem]"></p>
+      </div>
+    </section>
+
+    <!-- Kafelki czujników -->
+    <section>
+      <h2 class="text-sm font-medium text-slate-300 mb-3">Aktywne czujniki</h2>
+      <div id="sensors-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    </section>
+
+    <!-- Tabela alertów -->
+    <section class="bg-slate-900/70 border border-slate-800 rounded-xl p-4">
+      <h2 class="text-sm font-medium text-slate-200 mb-3">Ostatnie alerty</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="text-xs uppercase text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2 pr-3">Czas</th>
+              <th class="py-2 pr-3">Czujnik</th>
+              <th class="py-2 pr-3">Typ</th>
+              <th class="py-2 pr-3">Poziom</th>
+              <th class="py-2 pr-3">Zużycie</th>
+              <th class="py-2 pr-3">ETA (s)</th>
+              <th class="py-2">Wiadomość</th>
+            </tr>
+          </thead>
+          <tbody id="alerts-body" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const els = {
+      wsStatus: document.getElementById("ws-status"),
+      sensorSelect: document.getElementById("sensor-select"),
+      intervalSelect: document.getElementById("interval-select"),
+      minutesInput: document.getElementById("minutes-input"),
+      sensorsGrid: document.getElementById("sensors-grid"),
+      alertsBody: document.getElementById("alerts-body"),
+      mlReport: document.getElementById("ml-report"),
+      lastUsage: document.getElementById("last-usage"),
+      toast: document.getElementById("action-toast"),
+    };
+
+    let ws = null;
+    let currentSensor = null;
+
+    const chart = new Chart(document.getElementById("metrics-chart"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          { label: "AVG %", data: [], borderColor: "#34d399", tension: 0.25, pointRadius: 2 },
+          { label: "MAX %", data: [], borderColor: "#f59e0b", tension: 0.25, pointRadius: 2 },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: { min: 0, max: 100, grid: { color: "#1e293b" }, ticks: { color: "#94a3b8" } },
+          x: { grid: { color: "#1e293b" }, ticks: { color: "#94a3b8", maxTicksLimit: 10 } },
+        },
+        plugins: { legend: { labels: { color: "#cbd5e1" } } },
+      },
+    });
+
+    const fmtTime = (iso) => {
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleTimeString("pl-PL");
+    };
+
+    const setToast = (msg, ok = true) => {
+      els.toast.textContent = msg;
+      els.toast.className = `text-xs mt-3 min-h-[1rem] ${ok ? "text-emerald-400" : "text-rose-400"}`;
+    };
+
+    const severityBadge = (sev) => {
+      const s = (sev || "").toUpperCase();
+      if (s === "CRITICAL") return "bg-rose-500/20 text-rose-300 border border-rose-500/40";
+      if (s === "WARNING") return "bg-amber-500/20 text-amber-300 border border-amber-500/40";
+      return "bg-slate-700/50 text-slate-300 border border-slate-600";
+    };
+
+    async function loadSensors() {
+      const res = await fetch("/sensors");
+      if (!res.ok) return;
+      const list = await res.json();
+
+      const prev = currentSensor || els.sensorSelect.value;
+      els.sensorSelect.innerHTML = "";
+      for (const s of list) {
+        const opt = document.createElement("option");
+        opt.value = s.sensor_id;
+        opt.textContent = `${s.sensor_id} (${s.component_type || "telemetry"})`;
+        els.sensorSelect.appendChild(opt);
+      }
+
+      if (list.length > 0) {
+        currentSensor = list.some((s) => s.sensor_id === prev) ? prev : list[0].sensor_id;
+        els.sensorSelect.value = currentSensor;
+      }
+
+      els.sensorsGrid.innerHTML = list.map((s) => `
+        <button data-sensor="${s.sensor_id}" class="sensor-card text-left p-3 rounded-xl border transition ${
+          s.sensor_id === currentSensor ? "bg-slate-800 border-emerald-500/60" : "bg-slate-900/70 border-slate-800 hover:border-slate-700"
+        }">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-sm font-medium">${s.sensor_id}</span>
+            <span class="text-xs px-2 py-0.5 rounded ${s.anomaly_indication ? "bg-rose-500/20 text-rose-300" : "bg-emerald-500/15 text-emerald-300"}">
+              ${s.anomaly_indication ? (s.anomaly_type || "ANOMALY") : "OK"}
+            </span>
+          </div>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span class="text-xl font-mono">${Number(s.last_usage ?? 0).toFixed(1)}%</span>
+            <span class="text-xs text-slate-400">${fmtTime(s.last_seen)}</span>
+          </div>
+        </button>
+      `).join("");
+
+      document.querySelectorAll(".sensor-card").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          currentSensor = btn.dataset.sensor;
+          els.sensorSelect.value = currentSensor;
+          connectWebSocket();
+          loadBucketed();
+          loadSensors();
+        });
+      });
+    }
+
+    async function loadBucketed() {
+      if (!currentSensor) return;
+      const interval = els.intervalSelect.value;
+      const minutes = Math.max(1, Math.min(1440, Number(els.minutesInput.value) || 15));
+      const res = await fetch(`/metrics/bucketed?sensor_id=${encodeURIComponent(currentSensor)}&interval=${encodeURIComponent(interval)}&minutes=${minutes}`);
+      if (!res.ok) return;
+      const rows = await res.json();
+
+      chart.data.labels = rows.map((r) => fmtTime(r.bucket));
+      chart.data.datasets[0].data = rows.map((r) => Number(r.avg_usage));
+      chart.data.datasets[1].data = rows.map((r) => Number(r.max_usage));
+      chart.update();
+
+      if (rows.length > 0) {
+        els.lastUsage.textContent = `${Number(rows[rows.length - 1].avg_usage).toFixed(1)}%`;
+      }
+    }
+
+    function prependAlerts(alerts) {
+      if (!Array.isArray(alerts) || alerts.length === 0) return;
+      const html = alerts.slice().reverse().map((a) => `
+        <tr>
+          <td class="py-2 pr-3 font-mono text-xs text-slate-400 whitespace-nowrap">${fmtTime(a.time)}</td>
+          <td class="py-2 pr-3 font-mono text-xs">${a.sensor_id}</td>
+          <td class="py-2 pr-3 text-xs">${a.alert_type}</td>
+          <td class="py-2 pr-3"><span class="text-xs px-2 py-0.5 rounded ${severityBadge(a.severity)}">${a.severity}</span></td>
+          <td class="py-2 pr-3 font-mono text-xs">${a.usage_percentage != null ? Number(a.usage_percentage).toFixed(1) + "%" : "-"}</td>
+          <td class="py-2 pr-3 font-mono text-xs">${a.seconds_to_threshold != null ? Number(a.seconds_to_threshold).toFixed(1) : "-"}</td>
+          <td class="py-2 text-xs text-slate-300">${a.message || ""}</td>
+        </tr>
+      `).join("");
+      els.alertsBody.insertAdjacentHTML("afterbegin", html);
+      while (els.alertsBody.children.length > 40) {
+        els.alertsBody.removeChild(els.alertsBody.lastElementChild);
+      }
+    }
+
+    async function loadAlerts() {
+      const res = await fetch("/alerts/recent?limit=25");
+      if (!res.ok) return;
+      const rows = await res.json();
+      els.alertsBody.innerHTML = "";
+      prependAlerts(rows.slice().reverse());
+    }
+
+    async function loadMlReport() {
+      const res = await fetch("/ml/report");
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        els.mlReport.textContent = err.detail || `HTTP ${res.status}`;
+        return;
+      }
+      const data = await res.json();
+      els.mlReport.textContent = JSON.stringify(data, null, 2);
+    }
+
+    function connectWebSocket() {
+      if (ws) {
+        ws.onclose = null;
+        ws.close();
+      }
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const q = currentSensor ? `?sensor_id=${encodeURIComponent(currentSensor)}` : "";
+      ws = new WebSocket(`${proto}://${location.host}/ws/telemetry${q}`);
+
+      ws.onopen = () => {
+        els.wsStatus.innerHTML = `<span class="h-2 w-2 rounded-full bg-emerald-400"></span>WS połączony`;
+      };
+      ws.onclose = () => {
+        els.wsStatus.innerHTML = `<span class="h-2 w-2 rounded-full bg-rose-400"></span>WS rozłączony`;
+        setTimeout(connectWebSocket, 2500);
+      };
+      ws.onmessage = (ev) => {
+        const payload = JSON.parse(ev.data);
+        if (Array.isArray(payload.metrics) && payload.metrics.length > 0) {
+          const last = payload.metrics[payload.metrics.length - 1];
+          const val = Number(last.usage_percentage);
+          els.lastUsage.textContent = `${val.toFixed(1)}%`;
+          chart.data.labels.push(fmtTime(last.time));
+          chart.data.datasets[0].data.push(val);
+          chart.data.datasets[1].data.push(val);
+          if (chart.data.labels.length > 80) {
+            chart.data.labels.shift();
+            chart.data.datasets.forEach((ds) => ds.data.shift());
+          }
+          chart.update("none");
+        }
+        if (Array.isArray(payload.alerts) && payload.alerts.length > 0) {
+          prependAlerts(payload.alerts);
+        }
+      };
+    }
+
+    document.getElementById("btn-refresh").addEventListener("click", async () => {
+      await Promise.all([loadSensors(), loadBucketed(), loadAlerts(), loadMlReport()]);
+      setToast("Odświeżono dane.");
+    });
+
+    els.sensorSelect.addEventListener("change", async () => {
+      currentSensor = els.sensorSelect.value;
+      connectWebSocket();
+      await Promise.all([loadBucketed(), loadSensors()]);
+    });
+    els.intervalSelect.addEventListener("change", loadBucketed);
+    els.minutesInput.addEventListener("change", loadBucketed);
+
+    document.getElementById("btn-sim").addEventListener("click", async () => {
+      const res = await fetch("/alerts/simulate-critical", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sensor_id: currentSensor || "mem-01",
+          severity: "CRITICAL",
+          usage_percentage: 93.4,
+          seconds_to_threshold: 3.5,
+        }),
+      });
+      setToast(res.ok ? "Wysłano symulowany alert CRITICAL." : "Błąd symulacji alertu.", res.ok);
+      if (res.ok) await loadAlerts();
+    });
+
+    document.getElementById("btn-email").addEventListener("click", async () => {
+      const sid = encodeURIComponent(currentSensor || "mem-01");
+      const res = await fetch(`/alerts/test-email?sensor_id=${sid}&severity=CRITICAL`, { method: "POST" });
+      setToast(res.ok ? "Zakolejkowano testowy e-mail." : "Błąd wysyłki testowego e-maila.", res.ok);
+    });
+
+    (async function init() {
+      await Promise.all([loadSensors(), loadAlerts(), loadMlReport()]);
+      await loadBucketed();
+      connectWebSocket();
+    })();
+  </script>
+</body>
+</html>

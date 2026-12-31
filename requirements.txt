@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+
+psycopg2
+python-dotenv
+
+confluent-kafka
+
+numpy
+pandas
+scikit-learn
